@@ -20,7 +20,6 @@
 ^\.RData$
 ^\.Rhistory$
 ^\.DS_Store$
-^design$
 ^CRAN-SUBMISSION$
 ^CLAUDE\.md$
 ^benchmark-results$
