@@ -1,7 +1,7 @@
 Package: compphysiol
 Type: Package
 Title: Computational Physiology Toolbox
-Version: 0.5.7
+Version: 0.5.7.9000
 Authors@R: c(
     person(
       "Niklas", "Hartung",
