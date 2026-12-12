@@ -1,7 +1,7 @@
 Package: compphysiol
 Type: Package
 Title: Computational Physiology Toolbox
-Version: 0.5.6
+Version: 0.5.7
 Authors@R: c(
     person(
       "Niklas", "Hartung",
@@ -52,4 +52,4 @@ Config/testthat/edition: 3
 VignetteBuilder: quarto
 Depends: 
     R (>= 4.1.0)
-Date: 2026-11-27
+Date: 2026-12-12

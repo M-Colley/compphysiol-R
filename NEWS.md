@@ -1,4 +1,4 @@
-# compphysiol (development version)
+# compphysiol 0.5.7
 
 * Fixed simulation and estimation failing with "package 'xml2' is required"
   when the suggested package xml2 of units is not installed. Custom units are
