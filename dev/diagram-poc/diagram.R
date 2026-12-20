@@ -1,5 +1,7 @@
-# Proof of concept: render a compartment-model-like graph with mermaid and
-# Graphviz from R. Not part of the package (dev/ is in .Rbuildignore).
+# Proof of concept: render a compartment-model-like graph with Graphviz from R.
+# (Dropped after exploring: mermaid, as every static route needs a browser, and
+# the Quarto-native {dot} block, which adds nothing over the widget.)
+# Not part of the package (dev/ is in .Rbuildignore).
 #
 # A graph is a list with
 #   nodes: data.frame(id, label, cluster, shape)
@@ -75,35 +77,6 @@ toy_wholebody <- function(molecules = c("drug", "met")) {
 
 # ---- text generation ---------------------------------------------------------
 
-#' Graph -> mermaid flowchart code.
-#' Uses only old syntax (`graph`, `subgraph Title`, `-->|label|`) so that the
-#' mermaid bundled with DiagrammeR can parse it.
-as_mermaid <- function(g, direction = "LR") {
-  node_line <- function(i) {
-    n <- g$nodes[i, ]
-    switch(n$shape,
-      box   = sprintf("%s[\"%s\"]", n$id, n$label),
-      point = sprintf("%s(( ))", n$id),
-      none  = sprintf("%s>\"%s\"]", n$id, n$label)
-    )
-  }
-  lines <- sprintf("graph %s", direction)
-  top <- is.na(g$nodes$cluster)
-  lines <- c(lines, vapply(which(top), node_line, ""))
-  for (cl in unique(g$nodes$cluster[!top])) {
-    idx <- which(g$nodes$cluster %in% cl)
-    lines <- c(lines, sprintf("subgraph %s", cl),
-               paste0("  ", vapply(idx, node_line, "")), "end")
-  }
-  e <- g$edges
-  lines <- c(lines, ifelse(
-    nzchar(e$label),
-    sprintf("%s -->|%s| %s", e$from, e$label, e$to),
-    sprintf("%s --> %s", e$from, e$to)
-  ))
-  structure(paste(lines, collapse = "\n"), class = "diagram_code")
-}
-
 #' Graph -> Graphviz DOT code.
 as_dot <- function(g, direction = "LR") {
   node_line <- function(i) {
@@ -143,40 +116,13 @@ print.diagram_code <- function(x, ...) {
 
 .in_knitr <- function() isTRUE(getOption("knitr.in.progress"))
 
-#' Render with mermaid.
-#' route = "widget": DiagrammeR htmlwidget (console viewer, HTML documents).
-#' route = "quarto": emit a native ```{mermaid} block (Quarto documents only);
-#'   Quarto renders it with its own, current mermaid.
-#' file: write a static image (.png/.pdf) by screenshotting the widget in a
-#'   headless Chromium (webshot2); fails without a Chromium-based browser.
-plot_as_mermaid <- function(g, route = c("widget", "quarto"), file = NULL) {
-  route <- match.arg(route)
-  code <- as_mermaid(g)
-  if (route == "quarto") {
-    stopifnot(.in_knitr())
-    return(knitr::asis_output(paste0("\n```{mermaid}\n", code, "\n```\n")))
-  }
-  widget <- DiagrammeR::mermaid(code)
-  if (is.null(file)) return(widget)
-  html <- tempfile(fileext = ".html")
-  htmlwidgets::saveWidget(widget, html, selfcontained = FALSE)
-  webshot2::webshot(html, file, selector = ".mermaid", zoom = 2)
-  invisible(file)
-}
-
 #' Render with Graphviz.
-#' route = "widget": DiagrammeR::grViz htmlwidget (viz.js) for console/HTML.
+#' Without file: DiagrammeR::grViz htmlwidget (viz.js) for console/HTML.
 #'   In a non-HTML knitr document (PDF/Word) it switches to a static image
 #'   automatically, without a browser.
-#' route = "quarto": emit a native ```{dot} block (Quarto documents only).
 #' file: write .svg/.png/.pdf via DiagrammeRsvg (V8) + rsvg, no browser.
-plot_as_graphviz <- function(g, route = c("widget", "quarto"), file = NULL) {
-  route <- match.arg(route)
+plot_as_graphviz <- function(g, file = NULL) {
   code <- as_dot(g)
-  if (route == "quarto") {
-    stopifnot(.in_knitr())
-    return(knitr::asis_output(paste0("\n```{dot}\n", code, "\n```\n")))
-  }
   widget <- DiagrammeR::grViz(code)
   if (is.null(file) && .in_knitr() && !knitr::is_html_output()) {
     file <- knitr::fig_path(".pdf")
