@@ -1,0 +1,5 @@
+# Rendered output of the proof of concept
+out/
+*.html
+*.pdf
+*_files/

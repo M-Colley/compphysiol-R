@@ -1,0 +1,84 @@
+---
+title: "Model diagram proof of concept: mermaid vs. Graphviz"
+format:
+  html: default
+  pdf: default
+execute:
+  echo: true
+  error: true
+---
+
+```{r}
+#| include: false
+source("diagram.R")
+small <- toy_small()
+wholebody <- toy_wholebody()
+```
+
+Renderers receive a plain node/edge graph; nothing here depends on
+`CompartmentModel`. Each section uses the same two toy graphs.
+
+# Generated code
+
+```{r}
+as_mermaid(small)
+as_dot(small)
+```
+
+# Graphviz
+
+## htmlwidget (`DiagrammeR::grViz`, viz.js)
+
+In HTML this is the interactive widget; in PDF `plot_as_graphviz()` switches
+to a static image exported with DiagrammeRsvg + rsvg (no browser).
+
+```{r}
+plot_as_graphviz(small)
+```
+
+```{r}
+#| fig-height: 9
+plot_as_graphviz(wholebody)
+```
+
+## Quarto-native `{dot}` block
+
+Not evaluated in PDF: Quarto needs Chrome/Chromium to turn the diagram into an image.
+
+```{r}
+#| echo: false
+#| eval: !expr knitr::is_html_output()
+plot_as_graphviz(small, route = "quarto")
+```
+
+# mermaid
+
+## htmlwidget (`DiagrammeR::mermaid`, bundled old mermaid)
+
+Not evaluated in PDF: knitr would need a headless browser to screenshot the widget.
+
+```{r}
+#| eval: !expr knitr::is_html_output()
+plot_as_mermaid(small)
+```
+
+```{r}
+#| eval: !expr knitr::is_html_output()
+plot_as_mermaid(wholebody)
+```
+
+## Quarto-native `{mermaid}` block (Quarto's current mermaid)
+
+Not evaluated in PDF: Quarto needs Chrome/Chromium to turn mermaid into an image.
+
+```{r}
+#| echo: false
+#| eval: !expr knitr::is_html_output()
+plot_as_mermaid(small, route = "quarto")
+```
+
+```{r}
+#| echo: false
+#| eval: !expr knitr::is_html_output()
+plot_as_mermaid(wholebody, route = "quarto")
+```
