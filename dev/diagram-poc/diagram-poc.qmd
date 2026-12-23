@@ -1,7 +1,8 @@
 ---
 title: "Model diagram proof of concept: Graphviz"
 format:
-  html: default
+  html:
+    embed-resources: true
   pdf: default
 execute:
   echo: true
