@@ -381,8 +381,30 @@ c.compphysiol_dosing <- function(...) {
         stop("All inputs must be dosing objects.")
     }
 
+    dfs <- lapply(objs, as.data.frame)
+    has_duration_units <- vapply(
+        dfs,
+        function(df) inherits(df$duration, "units"),
+        logical(1)
+    )
+    if (any(has_duration_units)) {
+        duration_unit <- units::deparse_unit(
+            dfs[[which(has_duration_units)[[1L]]]]$duration
+        )
+        dfs <- lapply(dfs, function(df) {
+            if (!inherits(df$duration, "units") && all(is.na(df$duration))) {
+                df$duration <- units::set_units(
+                    df$duration,
+                    duration_unit,
+                    mode = "standard"
+                )
+            }
+            df
+        })
+    }
+
     # Combine the data frames by row-binding
-    combined_df <- do.call(rbind, lapply(objs, as.data.frame))
+    combined_df <- do.call(rbind, dfs)
 
     # sort by time to ensure correct order of dosing events
     combined_df <- combined_df[order(combined_df$time), ]

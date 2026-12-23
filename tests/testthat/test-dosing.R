@@ -169,3 +169,73 @@ test_that("Dosing with units is created correctly (multiple doses)", {
     expect_equal(d2$time, t12)
     expect_equal(dosing_col_values(d2$amount), amt12)
 })
+
+test_that("Concatenating boluses and infusions preserves infusion duration units in any order", {
+    inf <- dosing(time = 10 [d], amount = 1800 [ug], duration = 30 [d], molec = "X", cmt = "cen")
+    bolus <- dosing(time = 0 [h], amount = 100 [ug], molec = "X", cmt = "cen")
+
+    bolus_first <- c(bolus, inf)
+    inf_first <- c(inf, bolus)
+
+    expect_true(inherits(bolus_first$duration, "units"))
+    expect_equal(bolus_first$duration, units::set_units(c(NA_real_, 30), "d", mode = "standard"))
+    expect_equal(inf_first$duration, units::set_units(c(NA_real_, 30), "d", mode = "standard"))
+    expect_identical(is_bolus(bolus_first), c(TRUE, FALSE))
+    expect_identical(is_infusion(bolus_first), c(FALSE, TRUE))
+
+    out_bolus_first <- capture.output(print(bolus_first))
+    out_inf_first <- capture.output(print(inf_first))
+    expect_true(any(grepl("Bolus: 100 \\[ug\\] of X in cen at t = 0 \\[h\\]", out_bolus_first)))
+    expect_true(any(grepl("Infusion: 1800 \\[ug\\] of X in cen from t = 240 \\[h\\] to t = 960 \\[h\\]", out_bolus_first)))
+    expect_true(any(grepl("Bolus: 100 \\[ug\\] of X in cen at t = 0 \\[d\\]", out_inf_first)))
+    expect_true(any(grepl("Infusion: 1800 \\[ug\\] of X in cen from t = 10 \\[d\\] to t = 40 \\[d\\]", out_inf_first)))
+
+    multi <- c(bolus, dosing(), bolus, inf)
+    expect_equal(multi$duration, units::set_units(c(NA_real_, NA_real_, 30), "d", mode = "standard"))
+
+    inf_h <- dosing(time = 2 [d], amount = 100 [ug], duration = 12 [h], molec = "X", cmt = "cen")
+    multi_units <- c(bolus, inf_h, inf)
+    expect_equal(multi_units$duration, units::set_units(c(NA_real_, 12, 720), "h", mode = "standard"))
+
+    boluses_only <- c(bolus, bolus)
+    expect_false(inherits(boluses_only$duration, "units"))
+    expect_true(all(is.na(boluses_only$duration)))
+})
+
+test_that("Combined bolus and infusion schedules work in experiments and simulation regardless of order", {
+    inf <- dosing(time = 10 [d], amount = 1800 [ug], duration = 30 [d], molec = "X", cmt = "cen")
+    bolus <- dosing(time = 0 [h], amount = 100 [ug], molec = "X", cmt = "cen")
+
+    exp_bolus_first <- experiment(dosing = c(bolus, inf), start = 0 [h])
+    exp_inf_first <- experiment(dosing = c(inf, bolus), start = 0 [h])
+    expect_s3_class(exp_bolus_first, "compphysiol_experiments")
+    expect_s3_class(exp_inf_first, "compphysiol_experiments")
+
+    base_model <- compartment_model() |>
+        add_compartment(name = "cen", volume = 1 [L]) |>
+        add_molecule(name = "X", cmt = "cen", initial = 0 [ug], type = "amount") |>
+        add_transport(from = "cen", to = NULL, molec = "X", const = 0.1 [1/d]) |>
+        add_observable(C = c[X, cen])
+
+    sim_bolus_first <- base_model |>
+        add_dosing(dose = c(bolus, inf)) |>
+        simulate(time = seq(0, 40, by = 10) [d])
+    sim_inf_first <- base_model |>
+        add_dosing(dose = c(inf, bolus)) |>
+        simulate(time = seq(0, 40, by = 10) [d])
+
+    expect_equal(sim_bolus_first$states$a_X_cen, sim_inf_first$states$a_X_cen)
+    expect_equal(sim_bolus_first$observables$value, sim_inf_first$observables$value)
+
+    sched <- observation_schedule(seq(0, 40, by = 10) [d], "C")
+    sim_exp_bolus_first <- simulate(
+        base_model,
+        experiment = experiment(dosing = c(bolus, inf), observations = sched, start = 0 [h])
+    )
+    sim_exp_inf_first <- simulate(
+        base_model,
+        experiment = experiment(dosing = c(inf, bolus), observations = sched, start = 0 [h])
+    )
+    expect_equal(sim_exp_bolus_first$observables$value, sim_exp_inf_first$observables$value)
+})
+
